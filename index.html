@@ -236,6 +236,8 @@ button.pill{font:inherit;font-family:var(--display);font-weight:700;font-size:13
 .foot{color:var(--fg-2);font-size:14px;text-align:center;margin:0}
 @media (prefers-reduced-motion: no-preference){ .fade{animation:fade .45s ease both} @keyframes fade{from{opacity:.35;transform:translateY(8px)}to{opacity:1;transform:none}} }
 </style>
+<!-- Estadísticas de visitas (GoatCounter, sin cookies) -->
+<script data-goatcounter="https://feria-circular.goatcounter.com/count" data-goatcounter-settings='{"no_onload": true}' async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 
@@ -475,6 +477,10 @@ function renderDetail(){
       <a href="#${p.id}-${next.n}">${esc(next.empresa)} →</a>
     </nav>
   </div>`;
+  { const st = S.stand, pv = S.pav, who = slugify(st.empresa);
+    const cta = $('#detail').querySelector('.cta'); if (cta) cta.addEventListener('click', () => stat(`clic-web/${pv.slug}/${who}`, `Sitio web · ${st.empresa}`, true));
+    $('#detail').querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => { const tel = /Tel/.test(b.parentElement.textContent);
+      stat(`copia-${tel ? 'telefono' : 'correo'}/${pv.slug}/${who}`, `${tel ? 'Teléfono' : 'Correo'} copiado · ${st.empresa}`, true); })); }
   $('#detail').querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => {
     const ok = () => { b.textContent = 'Copiado'; b.classList.add('ok'); setTimeout(() => { b.textContent = 'Copiar'; b.classList.remove('ok'); }, 1600); };
     const sel = () => { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const g = getSelection(); g.removeAllRanges(); g.addRange(r); };
@@ -979,6 +985,16 @@ const G = (() => {
 })();
 
 /* ---------- rutas ---------- */
+/* ---------- estadísticas (GoatCounter) ---------- */
+const slugify = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+let lastStat = '';
+function stat(path, title, event, tries = 0){
+  if (!/github\.io$/.test(location.hostname)) return;           // solo la web publicada
+  if (!event) { if (path === lastStat) return; lastStat = path; }
+  const gc = window.goatcounter;
+  if (gc && gc.count) { try { gc.count({ path, title, event: !!event }); } catch(e) {} }
+  else if (tries < 30) setTimeout(() => stat(path, title, event, tries + 1), 500);
+}
 function route(){
   const h = location.hash.replace('#','');
   const m = h.match(/^([a-z]{2})-(\d+)$/);
@@ -986,7 +1002,8 @@ function route(){
     const p = byId(m[1]), s = p && p.stands.find(x => x.n === +m[2] && x.estado === 'ocupado');
     if (s) { if (S.view !== 'detail') S.homeScroll = scrollY; S.view = 'detail'; S.pav = p; S.stand = s;
       $('#home').hidden = true; $('#detail').hidden = false; G.pause(); renderDetail(); renderCrumbs(); scrollTo(0, 0);
-      document.title = `${s.empresa} · Feria de Tecnologías Sostenibles`; return; }
+      document.title = `${s.empresa} · Feria de Tecnologías Sostenibles`;
+      stat(`/stand/${p.slug}/${slugify(s.empresa)}`, `${s.empresa} · Pabellón ${p.nombre}`); return; }
   }
   const fromDetail = S.view === 'detail';
   const p = bySlug(h);
@@ -999,6 +1016,7 @@ function route(){
   if (changed || !fromDetail) G.show(nv, p); else G.resume();
   if (fromDetail) requestAnimationFrame(() => scrollTo(0, S.homeScroll)); else if (changed) scrollTo(0, 0);
   document.title = p ? `Pabellón ${p.nombre} · Feria de Tecnologías Sostenibles` : 'Feria de Tecnologías Sostenibles';
+  stat(p ? `/pabellon/${p.slug}` : '/', p ? `Pabellón ${p.nombre}` : 'Inicio · camino de pabellones');
 }
 
 /* ---------- arranque ---------- */
